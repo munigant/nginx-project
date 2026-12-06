@@ -31,11 +31,14 @@ raw OpenAPI document at
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `POST` | `/api/auth/register` | Create a user |
-| `POST` | `/api/auth/login` | Log in and set HTTP-only auth cookies |
+| `POST` | `/api/auth/login` | Log in USER or MANAGER accounts and set HTTP-only auth cookies |
+| `POST` | `/api/auth/admin/login` | Log in ADMIN accounts and set HTTP-only auth cookies |
 | `POST` | `/api/auth/refresh` | Rotate the refresh token and renew the access token |
 | `POST` | `/api/auth/logout` | Revoke the refresh session and clear auth cookies |
 | `GET` | `/api/users/profile` | Get the authenticated user's profile |
 | `GET` | `/api/users/admin/dashboard` | Admin-only example route |
+| `GET` | `/api/users/admin/users` | List all registered users; ADMIN only |
+| `PATCH` | `/api/users/admin/users/:id/role` | Change a user role; ADMIN only |
 | `GET` | `/api/users/admin/manager` | Admin- or manager-only example route |
 | `GET` | `/api/users/api/health` | Health check |
 
@@ -57,13 +60,19 @@ curl -i -X POST http://localhost:3000/api/auth/register \
 ### Log in and access a protected route
 
 The login response sets `accessToken` and `refreshToken` cookies. Keep them in a
-cookie jar for subsequent requests:
+cookie jar for subsequent requests. Standard login accepts USER and MANAGER
+accounts; administrator accounts use `/api/auth/admin/login`.
 
 ```bash
 curl -i -c /tmp/backend-node-cookies.txt \
   -H 'Content-Type: application/json' \
   -d '{"email":"alice@example.com","password":"correct-horse-battery-staple"}' \
   http://localhost:3000/api/auth/login
+
+curl -i -c /tmp/backend-node-admin-cookies.txt \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@example.com","password":"correct-horse-battery-staple"}' \
+  http://localhost:3000/api/auth/admin/login
 
 curl -i -b /tmp/backend-node-cookies.txt \
   http://localhost:3000/api/users/profile

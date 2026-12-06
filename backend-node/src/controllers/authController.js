@@ -55,41 +55,43 @@ async function register(req, res) {
     }
 }
 
-async function login(req, res){
-    const {email, password} = req.body;
-    //1.Find the user details in the database
-    const user = await User.findOne({
-        email:email.toLowerCase()
-    })
-    //2.If user details not found, return error
-    if(!user || user.disabled){
-        return res.status(401).json({
-            message:'Invalid credentails'
-        })
+async function loginWithRoles(req, res, allowedRoles) {
+    const { email, password } = req.body ?? {};
+
+    if (typeof email !== 'string' || typeof password !== 'string') {
+        return res.status(400).json({
+            message: 'Email and password are required'
+        });
     }
-    //password
-    const isValidPassword = await bcrypt.compare(
-        password,
-        user.passwordHash
-    )
-    //password validation
-    if(!isValidPassword){
+
+    const user = await User.findOne({
+        email: email.trim().toLowerCase()
+    });
+
+    if (!user || user.disabled || !allowedRoles.includes(user.role)) {
         return res.status(401).json({
-            message: 'Invalid credentails'
-        })
+            message: 'Invalid email or password'
+        });
+    }
+
+    const isValidPassword = await bcrypt.compare(password, user.passwordHash);
+    if (!isValidPassword) {
+        return res.status(401).json({
+            message: 'Invalid email or password'
+        });
     }
 
     //access token
-    const accessToken = generateAccessToken(user)
+    const accessToken = generateAccessToken(user);
 
     //Refresh token
-    const refreshToken = generateRefreshToken()
+    const refreshToken = generateRefreshToken();
 
     await RefreshSession.create({
-        userId:user._id,
+        userId: user._id,
         tokenHash: hashRefreshToken(refreshToken),
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    })
+    });
 
     res.cookie("accessToken", accessToken, {
     httpOnly: true,
@@ -110,11 +112,19 @@ async function login(req, res){
   return res.json({
     message: "Login successful",
     user: {
-      id: user._id,
+      id: user._id.toString(),
       email: user.email,
       role: user.role
     }
   });
+}
+
+function login(req, res) {
+    return loginWithRoles(req, res, ['USER', 'MANAGER']);
+}
+
+function adminLogin(req, res) {
+    return loginWithRoles(req, res, ['ADMIN']);
 }
 
 async function refresh(req, res) {
@@ -211,6 +221,7 @@ async function logout(req, res) {
 module.exports = {
     register,
     login,
+    adminLogin,
     refresh,
     logout
 };
